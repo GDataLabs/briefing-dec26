@@ -13,7 +13,7 @@ main{width:min(80vw,600px)}h1{font:normal clamp(34px,6vw,64px) Georgia;letter-sp
 (async function(){
  const fail=(title,message)=>{document.getElementById('heading').textContent=title;document.getElementById('status').textContent=message};
  const fragment=location.hash.slice(1);
- if(!/^[A-Za-z0-9_-]{43}$/.test(fragment))return fail('Full link required','Open the complete link from the sender, including the part after the # symbol.');
+ if(!/^(?:[A-Za-z0-9_-]{22}|[A-Za-z0-9_-]{43})$/.test(fragment))return fail('Full link required','Open the complete link from the sender, including the part after the # symbol.');
  if(!window.crypto?.subtle)return fail('Secure browser required','Open the HTTPS link in an up-to-date browser.');
  let bytes;
  try{
@@ -21,13 +21,35 @@ main{width:min(80vw,600px)}h1{font:normal clamp(34px,6vw,64px) Georgia;letter-sp
    if(!response.ok)throw Error();
    bytes=new Uint8Array(await response.arrayBuffer());
  }catch{return fail('Unable to load the briefing','Check your connection and reload this page.')}
- let html;
+ let html,shortLink;
  try{
-   const raw=Uint8Array.from(atob(fragment.replaceAll('-','+').replaceAll('_','/')+'='),ch=>ch.charCodeAt(0));
+   const decode=s=>Uint8Array.from(atob(s.replaceAll('-','+').replaceAll('_','/')),ch=>ch.charCodeAt(0));
+   const encode=b=>btoa(String.fromCharCode(...b)).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+   let raw=decode(fragment);
+   if(raw.length===16){
+     const envelope=decode('mOsQYLu_880cyyFkRs_Uxl7ZGQ-OD5bNT-gV2hzO3N3bhYWCUIM4PtUj2l_R_U1qZNHqCdC3_EzT8-nh');
+     const short=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+     raw=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:envelope.slice(0,12)},short,envelope.slice(12)));
+   }
    const key=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['decrypt']);
    html=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12)));
+   const digest=await crypto.subtle.digest('SHA-256',raw);
+   shortLink=location.origin+location.pathname+'#'+encode(new Uint8Array(digest,0,16));
  }catch{return fail('This link could not open the briefing','Ask the sender for the most recent full link.')}
  document.open();document.write(html);document.close();
+ const copy=document.createElement('button');
+ copy.id='copyLink';copy.textContent='Copy link';copy.style.color='#f6c167';
+ copy.addEventListener('click',async()=>{
+   try{
+     await navigator.clipboard.writeText(shortLink);
+     copy.textContent='Copied!';
+     setTimeout(()=>copy.textContent='Copy link',1600);
+   }catch{window.prompt('Copy the full presentation link',shortLink)}
+ });
+ document.getElementById('helpButton').before(copy);
+ const layout=document.createElement('style');
+ layout.textContent='@media(max-width:450px){#toolbar #motion,#toolbar #overviewButton{display:none}}';
+ document.head.append(layout);
 })();
 window.addEventListener('hashchange',()=>location.reload());
 </script></body></html>
