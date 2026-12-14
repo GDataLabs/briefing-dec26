@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer">
+<title>Executive briefing</title>
+<style>
+body{background:#071421;color:#f8f6ef;display:grid;min-height:100svh;margin:0;place-content:center;font-family:Arial,sans-serif}
+main{width:min(80vw,600px)}h1{font:normal clamp(34px,6vw,64px) Georgia;letter-spacing:-.04em;margin:25px 0}p{color:#bfceda;font-size:20px;line-height:1.5}small{font-weight:700;color:#f6c167;letter-spacing:3px}
+</style></head>
+<body><main><small>EXECUTIVE BRIEFING</small><h1 id="heading">Opening presentation…</h1>
+<p id="status" role="status"></p><noscript>Please open the full link in a browser with JavaScript enabled.</noscript></main>
+<script>
+(async function(){
+ const fail=(title,message)=>{document.getElementById('heading').textContent=title;document.getElementById('status').textContent=message};
+ const fragment=location.hash.slice(1);
+ if(!/^[A-Za-z0-9_-]{43}$/.test(fragment))return fail('Full link required','Open the complete link from the sender, including the part after the # symbol.');
+ if(!window.crypto?.subtle)return fail('Secure browser required','Open the HTTPS link in an up-to-date browser.');
+ let bytes;
+ try{
+   const response=await fetch('./briefing.bin',{cache:'no-cache',referrerPolicy:'no-referrer'});
+   if(!response.ok)throw Error();
+   bytes=new Uint8Array(await response.arrayBuffer());
+ }catch{return fail('Unable to load the briefing','Check your connection and reload this page.')}
+ let html;
+ try{
+   const raw=Uint8Array.from(atob(fragment.replaceAll('-','+').replaceAll('_','/')+'='),ch=>ch.charCodeAt(0));
+   const key=await crypto.subtle.importKey('raw',raw,{name:'AES-GCM'},false,['decrypt']);
+   html=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12)));
+ }catch{return fail('This link could not open the briefing','Ask the sender for the most recent full link.')}
+ document.open();document.write(html);document.close();
+})();
+window.addEventListener('hashchange',()=>location.reload());
+</script></body></html>
